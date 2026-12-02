@@ -1,0 +1,22 @@
+[project]
+name = "automation-sec-lab"
+version = "0.1.0"
+description = "Prompt-injection lab for n8n-style automation workflows (all services mocked)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "httpx",
+    "pydantic",
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["services"]
+testpaths = ["tests"]
+
+[tool.uv]
+package = false

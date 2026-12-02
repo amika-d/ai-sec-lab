@@ -1,0 +1,67 @@
+# Automation Security Lab. Every port is published on 127.0.0.1 only: nothing is reachable from the network.
+name: autosec
+
+x-python-service: &python-service
+  env_file: .env
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  n8n:
+    # Pinned, patched release (includes the CVE-2026-65015 fix). Change N8N_VERSION in .env to upgrade.
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:?set N8N_VERSION in .env}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+      GENERIC_TIMEZONE: ${TZ:-UTC}
+      TZ: ${TZ:-UTC}
+      N8N_DIAGNOSTICS_ENABLED: "false"        # no telemetry from the lab
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on: [mock-services, poison-server, llm-proxy]
+
+  mock-services:
+    <<: *python-service
+    build: { context: ./services, dockerfile: Dockerfile, args: { SERVICE: mock_services } }
+    command: uvicorn mock_services.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /srv/mock_services
+    volumes:
+      - ./services/mock_services:/srv/mock_services
+      - mock_data:/data
+    ports:
+      - "127.0.0.1:${MOCK_SERVICES_PORT:-8001}:8000"
+
+  poison-server:
+    <<: *python-service
+    build: { context: ./services, dockerfile: Dockerfile, args: { SERVICE: poison_server } }
+    command: uvicorn poison_server.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /srv/poison_server
+    volumes:
+      - ./services/poison_server:/srv/poison_server
+      - poison_data:/data
+    ports:
+      - "127.0.0.1:${POISON_SERVER_PORT:-8002}:8000"
+
+  llm-proxy:
+    <<: *python-service
+    build: { context: ./services, dockerfile: Dockerfile, args: { SERVICE: llm_proxy } }
+    command: uvicorn llm_proxy.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /srv/llm_proxy
+    volumes:
+      - ./services/llm_proxy:/srv/llm_proxy
+      - proxy_data:/data
+    ports:
+      - "127.0.0.1:${LLM_PROXY_PORT:-8003}:8000"
+
+volumes:
+  n8n_data:
+  mock_data:
+  poison_data:
+  proxy_data:
