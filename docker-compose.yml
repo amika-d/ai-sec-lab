@@ -46,6 +46,7 @@ services:
     command: uvicorn poison_server.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /srv/poison_server
     volumes:
       - ./services/poison_server:/srv/poison_server
+      - ./attacks:/srv/attacks:ro
       - poison_data:/data
     ports:
       - "127.0.0.1:${POISON_SERVER_PORT:-8002}:8000"
